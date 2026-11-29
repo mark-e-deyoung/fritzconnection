@@ -1,0 +1,46 @@
+name: Offline Python contract tests
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/offline-tests.yml'
+      - 'fritzconnection/**'
+      - 'setup.py'
+      - 'pytest.ini'
+      - 'noxfile.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fritzconnection-offline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install bounded Python test environment
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --disable-pip-version-check \
+            'setuptools==80.9.0' 'wheel==0.45.1' \
+            'requests==2.32.5' 'pytest==8.3.5'
+          .venv/bin/python -m pip install --disable-pip-version-check --no-deps -e .
+      - name: Run offline tests only
+        env:
+          FRITZ_USERNAME: ""
+          FRITZ_PASSWORD: ""
+        run: |
+          set -euo pipefail
+          .venv/bin/python -m pytest -q -m 'not routertest' fritzconnection/tests
+
+# The routertest suite requires separately authorized physical HIL.
+# This workflow receives no credentials, initiates no router tests,
+# uploads no private evidence, and neither publishes nor releases packages.
